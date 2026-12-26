@@ -178,14 +178,26 @@ addEventListener('pointermove',e=>{if(!on||state!=='play'||!(drag||document.poin
 yaw-=e.movementX*.0023;pitch=Math.max(-1.4,Math.min(1.4,pitch-e.movementY*.0023))});
 document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&on)pause()});
 addEventListener('keydown',e=>{if(e.code==='Escape'&&on)pause();keys[e.code]=1;
-if(e.code==='KeyE'&&on&&state==='play'){const i=items.find(i=>i.o.visible&&Math.hypot(i.o.position.x-P.x,i.o.position.z-P.z)<1.7);
-if(i){i.o.visible=false;thud(.5,1500,0);if(i.coffee)sleep=Math.min(100,sleep+40)}
+if(e.code==='KeyE'&&on&&state==='play'){const i=items.find(i=>i.o.visible&&Math.hypot(i.o.position.x-P.x,i.o.position.z-P.z)<2.2);
+if(i){
+  i.o.visible=false;
+  thud(.9, 1200, 0);
+  setTimeout(()=>thud(.6, 400, (Math.random()-.5)*.8), 140);
+  say(i.coffee ? 'Collected Coffee! (Noise made nearby...)' : `Collected ${i.name}! Monster heard the noise!`);
+  setTimeout(()=>{if(state==='play')say('')}, 2600);
+  if(mon.visible){mon.noiseTarget={x:i.o.position.x,z:i.o.position.z,t:4.5}}
+  if(i.coffee)sleep=Math.min(100,sleep+40);
+}
 else if(P.z<-14&&Math.abs(P.x-9)<1.5&&!need().length)end(true)}});
 addEventListener('keyup',e=>keys[e.code]=0);addEventListener('blur',()=>{if(on)pause()});
 const hit=(x,z)=>solids.some(b=>x>b[0]-.25&&x<b[1]+.25&&z>b[2]-.25&&z<b[3]+.25);
 const room=p=>p.x<7?'class':p.x<11?'hall':p.z<-4?'store':'studio';
 const doors={class:[7,2,-1],store:[11,-12,1],studio:[11,4,1]};
-function chase(dt){const m=mon.position;let x=P.x,z=P.z;const a=room(m),b=room(P);
+function chase(dt){
+const m=mon.position;
+let target=P;
+if(mon.noiseTarget&&mon.noiseTarget.t>0){mon.noiseTarget.t-=dt;target=mon.noiseTarget}
+let x=target.x,z=target.z;const a=room(m),b=room(target);
 if(a!==b){const[dx,dz,s]=doors[a==='hall'?b:a],own=a==='hall'?-s:s,near=Math.abs(m.z-dz)<.3;x=dx+(near?-own:own);z=dz}
 const d=Math.hypot(x-m.x,z-m.z)||1,v=(1.7+time/300)*dt;m.x+=(x-m.x)/d*v;m.z+=(z-m.z)/d*v;
 mon.rotation.y=Math.atan2(x-m.x,z-m.z);m.y=Math.abs(Math.sin(time*7))*.1;
@@ -208,9 +220,13 @@ const ox=P.x,oz=P.z;if(!hit(P.x+vel.x*dt,P.z))P.x+=vel.x*dt;if(!hit(P.x,P.z+vel.
 const before=Math.floor(step);step+=Math.hypot(P.x-ox,P.z-oz)*1.4;if(Math.floor(step)>before)thud(low?.12:.35,500,0);
 eye+=((low?1.05:1.65)-eye)*(1-Math.exp(-5*dt));P.y=eye+Math.sin(step*Math.PI*2)*.025;C.rotation.set(pitch,yaw,0);
 lid.style.opacity=sleep<35?Math.max(0,Math.sin(time*2.2))*(1-sleep/35):0;
-const n=need();ui.innerText=`${Math.floor(time/60)}:${String(Math.floor(time%60)).padStart(2,'0')} AM\nAwake ${Math.max(0,Math.ceil(sleep))}%\n`+
-(n.length?'Find: '+n.map(i=>i.name).join(', '):'Got everything. Run to the EXIT at the end of the corridor.')+
-(items.some(i=>i.o.visible&&Math.hypot(i.o.position.x-P.x,i.o.position.z-P.z)<1.7)?'\nPress E to pick up':!n.length&&P.z<-14?'\nPress E to submit':'');
+const n=need();
+const nearItem=items.find(i=>i.o.visible&&Math.hypot(i.o.position.x-P.x,i.o.position.z-P.z)<2.2);
+const objText=n.length
+  ?`OBJECTIVE: Run from the monster & collect (${n.length} left)\nItems: ${n.map(i=>i.name).join(', ')}`
+  :'OBJECTIVE: Run to the EXIT at the end of the corridor & submit!';
+ui.innerText=`${Math.floor(time/60)}:${String(Math.floor(time%60)).padStart(2,'0')} AM  |  Awake ${Math.max(0,Math.ceil(sleep))}%\n${objText}`+
+(nearItem?`\n\n>> OBJECTIVE: Collect ${nearItem.name} [Press E]`:!n.length&&P.z<-14?'\n\n>> OBJECTIVE: Submit Assignment [Press E]':'');
 if(sleep<=0||time>=360)end(false);else if(t>0&&(t+=dt)>24)chase(dt)}
 let last=performance.now();
 R.setAnimationLoop(now=>{const dt=Math.min((now-last)/1000,.05);last=now;
